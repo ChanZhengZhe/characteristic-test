@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>行动力强｜性格特质自评问卷</title>
+  <meta name="description" content="基于三大板块（潜在动机、潜在性格特征、底层情绪结构）的自评问卷。支持进度保存、导出JSON、打印/保存PDF。" />
+  <style>
+    :root{
+      --bg:#f7f7fb; --fg:#111827; --muted:#6b7280; --border:#e5e7eb; --card:#ffffff; --accent:#111827;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,Arial}
+    .container{max-width:960px;margin:0 auto;padding:24px 16px}
+    header.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.8);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+    header .inner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700}
+    .title{margin:0;font-size:16px;font-weight:700}
+    .subtitle{margin:2px 0 0 0;font-size:12px;color:var(--muted)}
+    .btn{appearance:none;border:1px solid var(--border);background:#fff;color:var(--fg);padding:8px 12px;border-radius:12px;font-size:12px;cursor:pointer}
+    .btn:hover{background:#fafafa}
+    .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .progress{width:100%;height:4px;background:#e5e7eb}
+    .progress .bar{height:4px;background:var(--accent);width:0;transition:width .2s ease}
+    .nav{display:flex;gap:8px;overflow:auto;padding-bottom:8px}
+    .chip{white-space:nowrap}
+    .chip.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+    .card .head{padding:16px;border-bottom:1px solid var(--border)}
+    .card .head h2{margin:0 0 4px 0;font-size:15px}
+    .card .head p{margin:0;color:var(--muted);font-size:13px}
+    .list{margin:0;padding:0;list-style:none}
+    .row{padding:16px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--border)}
+    .row:first-child{border-top:none}
+    .q{font-size:14px;flex:1}
+    .choices{display:flex;gap:8px;flex:0 0 auto}
+    .mini{font-size:12px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1fr;gap:16px}
+    @media (min-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}
+    footer{color:var(--muted);font-size:12px;text-align:center;margin:16px 0}
+    .hidden{display:none}
+    .spacer{height:8px}
+    @media print{
+      header.top{position:static;background:#fff;border:none}
+      .btn{display:none}
+      .nav{overflow:visible}
+      .chip{border-color:#bbb}
+      .progress{display:none}
+      .spacer{display:none}
+      body{background:#fff}
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="inner container">
+      <div class="brand">
+        <span class="logo">A</span>
+        <div>
+          <h1 class="title">行动力强｜性格特质自评问卷</h1>
+          <p class="subtitle">三大板块 · 共 30 题 · 约 6–8 分钟完成</p>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="btnExport">导出 JSON</button>
+        <button class="btn" id="btnPrint">打印/保存 PDF</button>
+        <button class="btn primary" id="btnReset">清空</button>
+      </div>
+    </div>
+    <div class="progress"><div class="bar" id="progressBar"></div></div>
+  </header>
+
+  <main class="container">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div class="mini">整体完成度：<b id="doneCount">0</b>/<span id="allCount">30</span>（<span id="pct">0</span>%）</div>
+      <div class="nav" id="nav"></div>
+    </div>
+
+    <div id="sections"></div>
+
+    <section class="spacer"></section>
+
+    <section>
+      <div class="card">
+        <div class="head" style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <h3 style="margin:0 0 4px 0;font-size:15px">结果与解读建议</h3>
+            <p class="mini">完成或边做边看都可以，结果随作答自动更新。</p>
+          </div>
+          <div class="mini">提示：未作答项将不计入“是”的统计。</div>
+        </div>
+        <div class="body" style="padding:16px">
+          <div class="grid" id="results"></div>
+        </div>
+        <div style="padding:16px;border-top:1px solid var(--border)" class="mini">
+          <p style="margin:0 0 6px 0;color:#111">如何理解：</p>
+          <ul style="margin:0 0 0 18px">
+            <li>在“潜在动机”中被你选为“是”的条目，代表更可能驱动你行动的动机来源；数量越多、越集中，说明该类驱动力越显著。</li>
+            <li>“潜在性格特征”板块可作为日常表现的画像，适合与同事/伴侣进行预期对齐与分工协作参考。</li>
+            <li>“底层情绪结构”板块可帮助识别情绪能量的主要来源，从而更好地做能量管理与边界设置。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>本问卷仅用于自我反思与沟通对齐，不代表临床/诊断结论。</footer>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "acty-quiz-answers-v1";
+    const SECTION_DEFS = [
+      {
+        key: "motives",
+        title: "一、潜在动机（10种典型驱动力）",
+        short: "潜在动机",
+        note: "请根据你的直觉判断是否符合（是 / 否 / 不确定）。",
+        items: [
+          "我渴望不断达成目标、突破自我，喜欢衡量进步与结果。",
+          "我喜欢掌控局面、减少不确定性，讨厌被动或混乱。",
+          "我希望被认可、被看见，常为了获得社会肯定而行动。",
+          "我常因内在信念或使命感而行动，如‘我应该’、‘我必须’。",
+          "我追求自我完善、学习，喜欢扩展能力边界。",
+          "我通过行动建立稳定感和掌控感，以减少焦虑。",
+          "我曾因早期的无力或自卑体验，更倾向用行动做自我修复。",
+          "我希望对他人或世界有正面影响，行动偏向利他。",
+          "我在比较中希望胜出，行动是为了保持领先。",
+          "我好奇心强，行动是为了获得新体验和知识。"
+        ],
+      },
+      {
+        key: "traits",
+        title: "二、潜在性格特征（10种常见组合）",
+        short: "性格特征",
+        note: "判断是否符合你的日常稳定表现（是 / 否 / 不确定）。",
+        items: [
+          "我相信自己能影响结果（高自我效能感）。",
+          "我目标导向，专注结果并具备长期规划能力。",
+          "我执行力强、责任感高，行动前后都注重落实。",
+          "我能延迟满足，愿意为长期收益承受暂时不适。",
+          "我更偏内控型人格，倾向相信命运掌握在自己手中。",
+          "我拖延倾向低，能在‘想’与‘做’之间迅速切换。",
+          "我属于高弹性完美主义，追求卓越但不过分纠结。",
+          "我更现实主义，注重实际结果而非幻想。",
+          "我情绪稳定性较强，不容易被情绪打断行动。",
+          "我自律、思维结构化，倾向建立系统、计划与节奏来维持效率。"
+        ],
+      },
+      {
+        key: "emotions",
+        title: "三、底层情绪结构（10种常见情绪驱动模式）",
+        short: "情绪结构",
+        note: "哪些情绪更常成为你行动背后的驱动（是 / 否 / 不确定）。",
+        items: [
+          "热情驱动：我常因积极能量与创造欲而行动。",
+          "焦虑驱动：我害怕落后、失败或被遗忘，行动能缓解不安。",
+          "羞耻驱动：我潜意识里害怕‘无能’或‘不配’，会用行动证明自己。",
+          "控制欲驱动：通过做事获得确定感与安全感。",
+          "孤独驱动：行动让我与世界产生连接，避免孤立感。",
+          "责任驱动：‘别人需要我’能激发我行动。",
+          "匮乏驱动：早期资源不足使我形成‘必须多做一点’的模式。",
+          "愤怒驱动：我会把不满或改变现状的能量转化为行动。",
+          "自尊驱动：我通过行动维护与强化自我价值。",
+          "希望驱动：我相信行动能带来转变，这维持了我的持续动力。"
+        ],
+      },
+    ];
+
+    const totalQuestions = SECTION_DEFS.reduce((a,s)=>a+s.items.length,0);
+    document.getElementById("allCount").textContent = totalQuestions;
+
+    function defaultAnswers(){
+      const obj = {};
+      for(const s of SECTION_DEFS){
+        obj[s.key] = {};
+        s.items.forEach((_,i)=> obj[s.key][i] = null);
+      }
+      return obj;
+    }
+
+    function loadAnswers(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return defaultAnswers();
+        const parsed = JSON.parse(raw);
+        // 兼容性校验
+        for(const s of SECTION_DEFS){
+          if(!parsed[s.key]) parsed[s.key] = {};
+          s.items.forEach((_,i)=>{
+            if(!(['是','否','不确定',null].includes(parsed[s.key][i]))){
+              parsed[s.key][i] = null;
+            }
+          });
+        }
+        return parsed;
+      }catch(e){
+        return defaultAnswers();
+      }
+    }
+
+    let answers = loadAnswers();
+    let activeKey = SECTION_DEFS[0].key;
+
+    const navEl = document.getElementById('nav');
+    const sectionsEl = document.getElementById('sections');
+    const resultsEl = document.getElementById('results');
+    const progressBar = document.getElementById('progressBar');
+    const doneCountEl = document.getElementById('doneCount');
+    const pctEl = document.getElementById('pct');
+
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+    }
+
+    function computeStats(){
+      const s = SECTION_DEFS.map(sec=>{
+        const list = answers[sec.key];
+        const total = sec.items.length;
+        const yes = Object.values(list).filter(v=>v==='是').length;
+        const completed = Object.values(list).filter(v=>v!==null).length;
+        return { key: sec.key, total, yes, completed, title: sec.title, short: sec.short };
+      });
+      const allDone = s.reduce((a,x)=>a+x.completed,0);
+      const pct = Math.round(allDone/totalQuestions*100);
+      return { perSection:s, done:allDone, pct };
+    }
+
+    function renderNav(stats){
+      navEl.innerHTML = '';
+      for(const sec of stats.perSection){
+        const btn = document.createElement('button');
+        btn.className = 'btn chip' + (activeKey===sec.key?' active':'');
+        btn.textContent = sec.short + '  ' + sec.completed + '/' + sec.total;
+        btn.onclick = ()=>{ activeKey = sec.key; render(); };
+        navEl.appendChild(btn);
+      }
+    }
+
+    function renderSections(stats){
+      sectionsEl.innerHTML = '';
+      for(const sec of SECTION_DEFS){
+        const wrapper = document.createElement('section');
+        wrapper.className = activeKey===sec.key? '':'hidden';
+        wrapper.innerHTML = `
+          <div class="card">
+            <div class="head">
+              <h2>${sec.title}</h2>
+              <p>${sec.note}</p>
+            </div>
+            <ul class="list"></ul>
+            <div style="padding:16px;display:flex;align-items:center;justify-content:space-between" class="mini">
+              <div>已作答：<b>${stats.perSection.find(x=>x.key===sec.key).completed}</b>/<span>${sec.items.length}</span></div>
+              <div>“是”计数：<b>${stats.perSection.find(x=>x.key===sec.key).yes}</b></div>
+            </div>
+          </div>
+        `;
+        const ul = wrapper.querySelector('ul');
+        sec.items.forEach((q,idx)=>{
+          const li = document.createElement('li');
+          li.className = 'row';
+          li.innerHTML = `
+            <div class="q">${idx+1}．${q}</div>
+            <div class="choices"></div>
+          `;
+          const ch = li.querySelector('.choices');
+          ['是','否','不确定'].forEach(choice=>{
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.textContent = choice;
+            if(answers[sec.key][idx]===choice) b.classList.add('primary');
+            b.onclick = ()=>{
+              answers[sec.key][idx] = choice;
+              save();
+              render();
+            };
+            ch.appendChild(b);
+          });
+          ul.appendChild(li);
+        });
+        sectionsEl.appendChild(wrapper);
+      }
+    }
+
+    function renderResults(stats){
+      resultsEl.innerHTML = '';
+      for(const sec of SECTION_DEFS){
+        const yesIdx = Object.entries(answers[sec.key]).filter(([,v])=>v==='是').map(([i])=>Number(i));
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div style="padding:12px">
+            <div style="font-weight:700;font-size:14px;margin-bottom:6px">${sec.title.split('（')[0]}</div>
+            <div class="mini" style="margin-bottom:6px">“是”条目：${yesIdx.length}</div>
+            <div class="mini empty">暂无“是”的条目</div>
+            <ul class="list" style="margin-left:16px;list-style:disc"></ul>
+          </div>
+        `;
+        const ul = card.querySelector('ul');
+        if(yesIdx.length===0){
+          card.querySelector('.empty').style.display='block';
+        }else{
+          card.querySelector('.empty').style.display='none';
+          yesIdx.forEach(i=>{
+            const li = document.createElement('li');
+            li.style.margin='4px 0';
+            li.textContent = sec.items[i];
+            ul.appendChild(li);
+          });
+        }
+        resultsEl.appendChild(card);
+      }
+    }
+
+    function render(){
+      const stats = computeStats();
+      renderNav(stats);
+      renderSections(stats);
+      renderResults(stats);
+      // progress
+      doneCountEl.textContent = stats.done;
+      pctEl.textContent = stats.pct;
+      progressBar.style.width = stats.pct + '%';
+    }
+
+    document.getElementById('btnReset').addEventListener('click',()=>{
+      if(confirm('确定要清空所有答案吗？')){
+        answers = defaultAnswers();
+        localStorage.removeItem(STORAGE_KEY);
+        render();
+      }
+    });
+    document.getElementById('btnPrint').addEventListener('click',()=>window.print());
+    document.getElementById('btnExport').addEventListener('click',()=>{
+      const stats = computeStats();
+      const data = { timestamp: new Date().toISOString(), answers, stats };
+      const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href=url; a.download = '性格特质问卷_结果_' + new Date().toISOString().slice(0,10) + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // initial render
+    render();
+  </script>
+</body>
+</html>
